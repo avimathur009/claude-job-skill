@@ -7,7 +7,7 @@ description: >
   to each job posting, scores keyword match, tracks applications, and automates nightly searches.
   Finds 1st-degree LinkedIn connections at each company and drafts referral requests, tracked
   in referral_tracker.xlsx with follow-up reminders.
-  Commands: /job-skill help | /job-skill search | /job-skill company | /job-skill referrals | /job-skill automate | /job-skill status
+  Commands: /job-skill help | /job-skill search | /job-skill company | /job-skill referrals | /job-skill referrals status | /job-skill automate | /job-skill status
   Trigger on: /job-skill, job search, find jobs, apply to jobs, resume help, career search,
   naukri, job hunt, interview prep.
 ---
@@ -91,7 +91,7 @@ Display this usage guide and stop. Do NOT proceed to search or apply — just sh
 
 **Job Search Assistant (India Edition) — Quick Reference**
 
-**6 Commands:**
+**7 Commands:**
 
 - `/job-skill help` — You're reading it. Shows all capabilities.
 - `/job-skill search` — Search 12+ job platforms for roles matching your profile. For every match found, it automatically generates an ATS-optimized resume tailored to that specific job + a cover letter. Returns: Job Title, Job ID, Platform, Posting Date, Fitness Score (how well YOUR experience fits this role), Resume (ready to download), Cover Letter (ready to download), and Direct Apply Link — all bundled in a zip.
@@ -161,6 +161,13 @@ If running as a scheduled task or unattended session:
 
 Then run the search across ALL platforms:
 
+**Coverage requirement (MANDATORY — a search is incomplete without it):**
+- Run one site-specific query for EACH of the 12 platforms in the Platforms table below, plus one query for EACH company in Channel 13. Send them in parallel, in the same turn.
+- If the user names a city, every query includes that city. A run asked to cover "all companies in [city]" must query every Channel 13 company and every company the platforms surface in that city, not just the first few results.
+- Keep a Search Log: for every platform and company queried, record the query, the number of listings found, and how many passed verification. Show this log in the report and write it to the Search Log sheet (Deliverables step 3).
+- If a platform returns nothing, retry once with a broader query. If it still returns nothing, say so in the report.
+- Never describe a run as "searched all platforms" unless every platform and company was queried. Name any that were skipped.
+
 #### Platforms Searched
 
 **Indian Job Boards (Primary):**
@@ -185,7 +192,7 @@ Then run the search across ALL platforms:
 | 11 | **AngelList / Wellfound** | `site:wellfound.com "[skill]" "[role]" India` via WebSearch | Funded startups, equity-included roles. |
 | 12 | **WeWorkRemotely** | `site:weworkremotely.com "[skill]"` via WebSearch | Remote roles paying in USD/EUR — best for senior devs. |
 
-**Direct Company Career Pages (Channel 13):**
+**Direct Company Career Pages (Channel 13) — mandatory:** check the career page of every company in the list below, plus any company the platforms surfaced in the user's city, in the same parallel batch as the platform queries.
 Based on the user's preferences, also search career pages of 8-10 target companies directly:
 ```
 site:[company].com/careers "[skill]" OR "[role]"
@@ -302,7 +309,7 @@ For EVERY job in the results (not just top ones):
 
 #### Link Quality Rules (CRITICAL)
 
-1. Use WebFetch on each job URL to confirm it loads (200 status)
+1. Verify each job URL in the live browser (navigate, then read the page text). WebFetch is NOT enough: in testing it reported closed postings as open and reported redirects as errors. A job counts as verified only when the live page shows the role, the location and an active apply action. A job is closed if the page says "no longer accepting applications", "removed", "not found", "page not found", or redirects to a generic jobs index.
 2. Drop any link returning 404, 403, "job not found", or "position filled"
 3. If direct link unavailable but job is real, provide careers page + exact job title + Job ID
 4. Never show a link you haven't verified this session
@@ -603,6 +610,8 @@ The goal is to hand the user a **short, high-quality list** of people to ask, no
 
 ### 1. Find candidates
 
+**If `job-search-output/Connections.csv` is missing at the start of a search, ask the user for it right then (AskUserQuestion, with the export steps from First-Run Setup). Do not wait until the end. If they decline or skip it, state in the first results message that referrals were skipped and why, and do not rely on the files alone to say so.**
+
 Source: `job-search-output/Connections.csv`, LinkedIn's export. Its columns are First Name, Last Name, URL, Email Address, Company, Position, Connected On. The file starts with a few lines of notes before the header row, so skip those.
 
 For the job's company:
@@ -768,11 +777,13 @@ Do these steps in order after the results table is ready, in both interactive an
 - If `job-search-output/job_tracker.xlsx` exists, open it and **append** this run's jobs. Never delete or rewrite earlier rows. Skip a job whose Job ID (or Company + Title) is already in the sheet.
 - If it doesn't exist, create it with the columns in **Application Tracking** (use the xlsx skill).
 - New rows get Status = **"Ready to Apply"**. Never set "Applied" yourself (see Rule 1).
+- Every candidate found in the search, not only the verified ones, gets a row in a second sheet named "Search Log" with: Company, Role, Platform, Job URL, Result (Verified / Closed / Not found / Unverifiable), and Reason. The job tracker must not be the only record of what was searched: a tracker with one company means the search was narrow or unlogged, not that nothing else was found.
 - Fill the Job URL column with the verified apply link so the user can apply straight from the sheet.
 - Fill the Materials Zip column with this run's zip file name.
 
 **4. Update the referral tracker**
 - Add this run's suggested contacts to `job-search-output/referral_tracker.xlsx` and recalculate follow-ups, as in **Referrals** steps 5–6. Create the file if it's missing. Only append rows, and never overwrite cells the user filled in.
+- If no `Connections.csv` was provided, still write one visible status row (Company = "All", Referral Status = "Skipped — no Connections.csv", Notes = the date and the export steps), so the file is never blank and the user can see why.
 
 **5. Verify all three files before claiming them**
 - Zip: list its contents and check that every job in the results table has both a resume and a cover letter, and that no file is 0 bytes.
